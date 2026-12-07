@@ -1,0 +1,226 @@
+from collections import defaultdict
+from typing import Optional
+import math
+import random
+
+
+def calculate_distance(location1=(0, 0), location2=(0, 0)) -> float:
+    x1, y1 = location1
+    x2, y2 = location2
+    return math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
+
+
+def create_customer(pickup_location=(0, 0), dropoff_location=(0, 0)):
+    return {
+        "pickup_location": pickup_location,
+        "dropoff_location": dropoff_location,
+    }
+
+
+def create_driver(driver_id: int, location=None, max_x: int = 99, max_y: int = 99) -> dict:
+    if location is None:
+        location = (random.randint(0, max_x), random.randint(0, max_y))
+    return {
+        "id": driver_id,
+        "speed": 1,
+        "status": 0,  # 0 = idle/free, 1 = occupied/busy
+        "idle_time": 0,
+        "sum_squared_idle_time": 0,
+        "location": location,
+    }
+
+
+def create_multiple_drivers(count: int, start_id: int = 0, max_x: int = 99, max_y: int = 99) -> dict:
+    return {start_id + i: create_driver(start_id + i, max_x=max_x, max_y=max_y) for i in range(count)}
+
+
+def create_customers(tick: int, max_x: int = 99, max_y: int = 99) -> list:
+    return [
+        create_customer(
+            pickup_location=(random.randint(0, max_x), random.randint(0, max_y)),
+            dropoff_location=(random.randint(0, max_x), random.randint(0, max_y)),
+        )
+        for _ in range(random.randint(0, 3))
+    ]
+
+
+def findDriverClosest(gp: dict, customer: dict, drivers: dict) -> tuple:
+    closest_driver = None
+    closest_pickup_distance = math.inf
+
+    for driver in drivers.values():
+        if driver["status"] == 0:
+            pickup_distance = calculate_distance(
+                driver["location"], customer["pickup_location"]
+            )
+            if pickup_distance < closest_pickup_distance:
+                closest_driver = driver
+                closest_pickup_distance = pickup_distance
+
+    if closest_driver is None:
+        return None, 0, 0
+
+    pickup_time = math.ceil(closest_pickup_distance/closest_driver["speed"])
+    dropoff_time = math.ceil(
+        calculate_distance(
+            customer["pickup_location"], customer["dropoff_location"]
+        ) /closest_driver["speed"]
+    )
+    return closest_driver, pickup_time, dropoff_time
+
+
+def findDriverIdlest(gp: dict, customer: dict, drivers: dict) -> tuple:
+    idlest_driver = None
+    longest_idle_time = -1
+
+    for driver in drivers.values():
+        if driver["status"] == 0 and driver["idle_time"] > longest_idle_time:
+            idlest_driver = driver
+            longest_idle_time = driver["idle_time"]
+
+    if idlest_driver is None:
+        return None, 0, 0
+
+    pickup_time = math.ceil(
+        calculate_distance(idlest_driver["location"], customer["pickup_location"]) / idlest_driver["speed"]
+    )
+    dropoff_time = math.ceil(
+        calculate_distance(customer["pickup_location"], customer["dropoff_location"]) / idlest_driver["speed"]
+    )
+    return idlest_driver, pickup_time, dropoff_time
+
+
+def findDriverBasedOnGP(gp: dict, customer: dict, drivers: dict) -> tuple:
+    available_drivers = [
+        driver for driver in drivers.values()
+        if driver["status"] == 0
+    ]
+
+    if not available_drivers:
+        return None, 0, 0
+
+    compiled_expression = gp["compiled_expression"]
+
+    def gp_score(driver):
+        pickup_distance = calculate_distance(
+            driver["location"],
+            customer["pickup_location"]
+        )
+
+        idle_time = driver["idle_time"]
+
+        # Evaluate the evolved GP expression.
+        score = compiled_expression(pickup_distance, idle_time)
+
+        # Protect against invalid numerical results.
+        if not math.isfinite(score):
+            return math.inf
+
+        return score
+
+    selected_driver = min(available_drivers, key=gp_score)
+
+    pickup_time = math.ceil(
+        calculate_distance(
+            selected_driver["location"],
+            customer["pickup_location"]
+        ) / selected_driver["speed"]
+    )
+
+    dropoff_time = math.ceil(
+        calculate_distance(
+            customer["pickup_location"],
+            customer["dropoff_location"]
+        ) / selected_driver["speed"]
+    )
+
+    return selected_driver, pickup_time, dropoff_time
+
+
+def run_simulation(
+    end_tick: int,
+    num_drivers: int,
+    max_x: int = 99,
+    max_y: int = 99,
+    gp: Optional[dict] = None,
+    seed: Optional[int] = None,
+    dispatch_method: str = "closest",
+) -> tuple:
+
+    if seed is not None:
+        random.seed(seed)
+
+    drivers = create_multiple_drivers(num_drivers)
+    customer_factory = lambda tick: create_customers(tick, max_x, max_y)
+    if gp is not None:
+        find_driver = findDriverBasedOnGP
+    elif dispatch_method == "closest":
+        find_driver = findDriverClosest
+    elif dispatch_method == "idlest":
+        find_driver = findDriverIdlest
+    else:
+        raise ValueError(f"Unknown dispatch method: {dispatch_method}")
+
+    active_drivers = defaultdict(list)
+    queue_customers = []
+    total_customer_waiting_time = 0
+    total_customer = 0
+
+    for tick in range(end_tick):
+        for driver_id in active_drivers.pop(tick, []):
+            if driver_id in drivers:
+                drivers[driver_id]["status"] = 0
+
+        new_customers = list(customer_factory(tick))
+        total_customer += len(new_customers)
+        queue_customers.extend(new_customers)
+
+        pending_customers = []
+        for customer in queue_customers:
+            driver, pickup_time, dropoff_time = find_driver(gp, customer, drivers)
+
+            if driver is not None:
+                total_customer_waiting_time += pickup_time
+                finish_tick = tick + (pickup_time + dropoff_time)
+                active_drivers[finish_tick].append(driver["id"])
+                driver["status"] = 1
+                driver["sum_squared_idle_time"] += driver["idle_time"] ** 2
+                driver["idle_time"] = 0
+                driver["location"] = customer["dropoff_location"]
+            else:
+                pending_customers.append(customer)
+                total_customer_waiting_time += 1
+
+        queue_customers = pending_customers
+
+        for driver in drivers.values():
+            if driver["status"] == 0:
+                driver["idle_time"] += 1
+
+    return total_customer_waiting_time, total_customer, drivers
+
+
+if __name__ == "__main__":
+    RANDOM_SEED = 42
+    ITERATIONS = 5000
+    NUM_DRIVERS = 90
+    MAX_X = 50
+    MAX_Y = 50
+    total_customer_waiting_time, total_customer, drivers = run_simulation(
+        ITERATIONS, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="closest"
+    )
+    average_waiting_time = total_customer_waiting_time / total_customer if total_customer > 0 else 0
+    root_mean_square_idle_time = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
+    print("Using closest driver dispatch method:")
+    print("Average waiting time:", average_waiting_time)
+    print("Root mean square idle time:", root_mean_square_idle_time)
+
+
+    total_customer_waiting_time, total_customer, drivers = run_simulation(
+        ITERATIONS, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="idlest"
+    )
+    average_waiting_time = total_customer_waiting_time / total_customer if total_customer > 0 else 0
+    root_mean_square_idle_time = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
+    print("Using idlest driver dispatch method:")
+    print("Average waiting time:", average_waiting_time)
+    print("Root mean square idle time:", root_mean_square_idle_time)
