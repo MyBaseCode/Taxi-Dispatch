@@ -20,7 +20,10 @@ def create_customer(pickup_location=(0, 0), dropoff_location=(0, 0)):
 
 def create_driver(driver_id: int, location=None, max_x: int = 99, max_y: int = 99) -> dict:
     if location is None:
-        location = (random.randint(0, max_x), random.randint(0, max_y))
+        location = (
+                max(0, min(max_x, round(random.gauss(max_x / 2, max_x / 6)))),
+                max(0, min(max_y, round(random.gauss(max_y / 2, max_y / 6)))),
+            )
     return {
         "id": driver_id,
         "speed": 1,
@@ -35,13 +38,29 @@ def create_multiple_drivers(count: int, start_id: int = 0, max_x: int = 99, max_
     return {start_id + i: create_driver(start_id + i, max_x=max_x, max_y=max_y) for i in range(count)}
 
 
-def create_customers(tick: int, max_x: int = 99, max_y: int = 99) -> list:
+def poisson(lam: float = 2.5) -> int:
+    limit = math.exp(-lam)
+    count = 0
+    product = 1.0
+    while product > limit:
+        count += 1
+        product *= random.random()
+    return count - 1
+
+
+def create_customers(tick: int, max_x: int = 99, max_y: int = 99, lam: float = 2.5) -> list:
     return [
         create_customer(
-            pickup_location=(random.randint(0, max_x), random.randint(0, max_y)),
-            dropoff_location=(random.randint(0, max_x), random.randint(0, max_y)),
+            pickup_location=(
+                max(0, min(max_x, round(random.gauss(max_x / 2, max_x / 6)))),
+                max(0, min(max_y, round(random.gauss(max_y / 2, max_y / 6)))),
+            ),
+            dropoff_location=(
+                max(0, min(max_x, round(random.gauss(max_x / 2, max_x / 6)))),
+                max(0, min(max_y, round(random.gauss(max_y / 2, max_y / 6)))),
+            ),
         )
-        for _ in range(random.randint(0, 3))
+        for _ in range(poisson(lam))
     ]
 
 
@@ -146,13 +165,14 @@ def run_simulation(
     gp: Optional[dict] = None,
     seed: Optional[int] = None,
     dispatch_method: str = "closest",
+    customer_poisson_lambda: float = 2.5
 ) -> tuple:
 
     if seed is not None:
         random.seed(seed)
 
     drivers = create_multiple_drivers(num_drivers)
-    customer_factory = lambda tick: create_customers(tick, max_x, max_y)
+    customer_factory = lambda tick: create_customers(tick, max_x, max_y, customer_poisson_lambda)
     if gp is not None:
         find_driver = findDriverBasedOnGP
     elif dispatch_method == "closest":
