@@ -1,5 +1,6 @@
 from collections import defaultdict
 from typing import Optional
+import csv
 import math
 import random
 
@@ -202,25 +203,32 @@ def run_simulation(
 
 if __name__ == "__main__":
     RANDOM_SEED = 42
-    ITERATIONS = 5000
+    END_TICK = 5000
     NUM_DRIVERS = 90
     MAX_X = 50
     MAX_Y = 50
     total_customer_waiting_time, total_customer, drivers = run_simulation(
-        ITERATIONS, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="closest"
+        END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="closest"
     )
-    average_waiting_time = total_customer_waiting_time / total_customer if total_customer > 0 else 0
-    root_mean_square_idle_time = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
+    average_waiting_time_closest = total_customer_waiting_time / total_customer if total_customer > 0 else 0
+    root_mean_square_idle_time_closest = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
     print("Using closest driver dispatch method:")
-    print("Average waiting time:", average_waiting_time)
-    print("Root mean square idle time:", root_mean_square_idle_time)
+    print("Average waiting time:", average_waiting_time_closest)
+    print("Root mean square idle time:", root_mean_square_idle_time_closest)
 
 
     total_customer_waiting_time, total_customer, drivers = run_simulation(
-        ITERATIONS, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="idlest"
+        END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="idlest"
     )
-    average_waiting_time = total_customer_waiting_time / total_customer if total_customer > 0 else 0
-    root_mean_square_idle_time = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
+    average_waiting_time_idlest = total_customer_waiting_time / total_customer if total_customer > 0 else 0
+    root_mean_square_idle_time_idlest = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
     print("Using idlest driver dispatch method:")
-    print("Average waiting time:", average_waiting_time)
-    print("Root mean square idle time:", root_mean_square_idle_time)
+    print("Average waiting time:", average_waiting_time_idlest)
+    print("Root mean square idle time:", root_mean_square_idle_time_idlest)
+
+    csv_filename = f"result_sim_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
+    with open(csv_filename, "w", newline="") as csv_file:
+        writer = csv.writer(csv_file)
+        writer.writerow(["dispatch_method", "average_waiting_time", "root_mean_square_idle_time"])
+        writer.writerow(["closest", average_waiting_time_closest, root_mean_square_idle_time_closest])
+        writer.writerow(["idlest", average_waiting_time_idlest, root_mean_square_idle_time_idlest])
