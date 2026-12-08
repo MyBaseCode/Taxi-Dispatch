@@ -3,6 +3,7 @@ from typing import Optional
 import csv
 import math
 import random
+import matplotlib.pyplot as plt
 
 
 def calculate_distance(location1=(0, 0), location2=(0, 0)) -> float:
@@ -48,7 +49,7 @@ def poisson(lam: float = 2.5) -> int:
     return count - 1
 
 
-def create_customers(tick: int, max_x: int = 99, max_y: int = 99, lam: float = 2.5) -> list:
+def create_customers(max_x: int = 99, max_y: int = 99, lam: float = 2.5) -> list:
     return [
         create_customer(
             pickup_location=(
@@ -165,14 +166,14 @@ def run_simulation(
     gp: Optional[dict] = None,
     seed: Optional[int] = None,
     dispatch_method: str = "closest",
-    customer_poisson_lambda: float = 2.5
+    peak_poisson_lambda: float = 10,
 ) -> tuple:
 
     if seed is not None:
         random.seed(seed)
 
     drivers = create_multiple_drivers(num_drivers)
-    customer_factory = lambda tick: create_customers(tick, max_x, max_y, customer_poisson_lambda)
+    customer_factory = lambda poisson_lambda: create_customers(max_x, max_y, poisson_lambda)
     if gp is not None:
         find_driver = findDriverBasedOnGP
     elif dispatch_method == "closest":
@@ -188,11 +189,18 @@ def run_simulation(
     total_customer = 0
 
     for tick in range(end_tick):
+        if end_tick <= 1:
+            poisson_lambda = 0
+        else:
+            poisson_lambda = peak_poisson_lambda * math.sin(
+                math.pi * tick / (end_tick - 1)
+            )
+
         for driver_id in active_drivers.pop(tick, []):
             if driver_id in drivers:
                 drivers[driver_id]["status"] = 0
 
-        new_customers = list(customer_factory(tick))
+        new_customers = list(customer_factory(poisson_lambda))
         total_customer += len(new_customers)
         queue_customers.extend(new_customers)
 
@@ -211,8 +219,10 @@ def run_simulation(
             else:
                 pending_customers.append(customer)
                 total_customer_waiting_time += 1
+                break  # Stop processing further customers if no driver is available
 
         queue_customers = pending_customers
+
 
         for driver in drivers.values():
             if driver["status"] == 0:
@@ -220,14 +230,152 @@ def run_simulation(
 
     return total_customer_waiting_time, total_customer, drivers
 
+def run_simulation_draw(
+    end_tick: int,
+    num_drivers: int,
+    max_x: int = 99,
+    max_y: int = 99,
+    gp: Optional[dict] = None,
+    seed: Optional[int] = None,
+    dispatch_method: str = "closest",
+    peak_poisson_lambda: float = 10,
+) -> tuple:
+
+    if seed is not None:
+        random.seed(seed)
+
+    drivers = create_multiple_drivers(num_drivers)
+    customer_factory = lambda poisson_lambda: create_customers(max_x, max_y, poisson_lambda)
+    if gp is not None:
+        find_driver = findDriverBasedOnGP
+    elif dispatch_method == "closest":
+        find_driver = findDriverClosest
+    elif dispatch_method == "idlest":
+        find_driver = findDriverIdlest
+    else:
+        raise ValueError(f"Unknown dispatch method: {dispatch_method}")
+
+    active_drivers = defaultdict(list)
+    queue_customers = []
+    total_customer_waiting_time = 0
+    total_customer = 0
+
+    # For arrival curve
+    customer_arrivals = []
+
+    # Track customer arrival locations
+    customer_pickup_locations = []
+    customer_dropoff_locations = []
+
+    # Track available drivers over time for visualization
+    available_drivers_over_time = []
+
+    for tick in range(end_tick):
+        if end_tick <= 1:
+            poisson_lambda = 0
+        else:
+            poisson_lambda = peak_poisson_lambda * math.sin(
+                math.pi * tick / (end_tick - 1)
+            )
+
+        for driver_id in active_drivers.pop(tick, []):
+            if driver_id in drivers:
+                drivers[driver_id]["status"] = 0
+
+        new_customers = list(customer_factory(poisson_lambda))
+        total_customer += len(new_customers)
+        queue_customers.extend(new_customers)
+
+        # Track customer arrivals for the arrival curve
+        customer_arrivals.append(len(new_customers))
+        customer_pickup_locations.extend([customer["pickup_location"] for customer in new_customers])
+        customer_dropoff_locations.extend([customer["dropoff_location"] for customer in new_customers])
+
+        pending_customers = []
+        for customer in queue_customers:
+            driver, pickup_time, dropoff_time = find_driver(gp, customer, drivers)
+
+            if driver is not None:
+                total_customer_waiting_time += pickup_time
+                finish_tick = tick + (pickup_time + dropoff_time)
+                active_drivers[finish_tick].append(driver["id"])
+                driver["status"] = 1
+                driver["sum_squared_idle_time"] += driver["idle_time"] ** 2
+                driver["idle_time"] = 0
+                driver["location"] = customer["dropoff_location"]
+            else:
+                pending_customers.append(customer)
+                total_customer_waiting_time += 1
+                break  # Stop processing further customers if no driver is available
+
+        queue_customers = pending_customers
+        available_drivers_over_time.append(sum(1 for driver in drivers.values() if driver["status"] == 0))
+
+        for driver in drivers.values():
+            if driver["status"] == 0:
+                driver["idle_time"] += 1
+
+    # Plot the arrival curve
+    plt.figure(figsize=(10, 5))
+    plt.plot(range(end_tick), customer_arrivals, linestyle="none", marker=".", label="New Customers", color="blue")
+    plt.xlabel("Tick")
+    plt.ylabel("Number of New Customers")
+    plt.title("Customer Arrival Curve")
+    plt.legend()
+    plt.grid()
+    plt.savefig(f"graph/arrival_curve_with_peak={peak_poisson_lambda}_random={RANDOM_SEED}.png")
+
+    # Plot customer pickup and dropoff locations
+    plt.figure(figsize=(10, 5))
+    plt.scatter(
+        [location[0] for location in customer_pickup_locations],
+        [location[1] for location in customer_pickup_locations],
+        s=10,
+        alpha=0.5,
+        label="Pickup locations",
+    )
+    plt.xlabel("X")
+    plt.ylabel("Y")
+    plt.title("Customer Pickup and Dropoff Locations")
+    plt.legend()
+    plt.grid()
+    plt.savefig(f"graph/customer_pickup_locations_random={RANDOM_SEED}.png")
+
+    plt.figure(figsize=(10, 5))
+    plt.scatter(
+        [location[0] for location in customer_dropoff_locations],
+        [location[1] for location in customer_dropoff_locations],
+        s=10,
+        alpha=0.5,
+        label="Dropoff locations",
+    )
+    plt.xlabel("X")
+    plt.ylabel("Y")
+    plt.title("Customer Pickup and Dropoff Locations")
+    plt.legend()
+    plt.grid()
+    plt.savefig(f"graph/customer_dropoff_locations_random={RANDOM_SEED}.png")
+
+    # Plot available drivers over time
+    plt.figure(figsize=(10, 5))
+    plt.plot(range(end_tick), available_drivers_over_time, label="Available Drivers", color="green")
+    plt.xlabel("Tick")
+    plt.ylabel("Number of Available Drivers")
+    plt.title("Available Drivers Over Time")
+    plt.legend()
+    plt.grid()
+    plt.savefig(f"graph/available_drivers_over_time_random={RANDOM_SEED}.png")
+
+    return total_customer_waiting_time, total_customer, drivers
+
 
 if __name__ == "__main__":
-    RANDOM_SEED = 42
+    RANDOM_SEED = 2
     END_TICK = 5000
-    NUM_DRIVERS = 90
+    NUM_DRIVERS = 200
     MAX_X = 50
     MAX_Y = 50
-    total_customer_waiting_time, total_customer, drivers = run_simulation(
+    total_customer_waiting_time, total_customer, drivers = run_simulation_draw(
         END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="closest"
     )
     average_waiting_time_closest = total_customer_waiting_time / total_customer if total_customer > 0 else 0

@@ -2,6 +2,7 @@ import operator
 import random
 import math
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
 from deap import algorithms, base, creator, gp, tools
 from simulation import run_simulation
 
@@ -39,7 +40,7 @@ if not hasattr(creator, "Individual"):
 
 # Simulation configuration.
 END_TICK = 5000
-NUM_DRIVERS = 90
+NUM_DRIVERS = 200
 MAX_X = 50
 MAX_Y = 50
 SEED = 5
@@ -103,8 +104,8 @@ def evaluate(individual):
         if drivers else 0
     )
 
-    normalized_waiting_time = (average_waiting_time - 3) / (17 - 3)
-    normalized_idle_time = (root_mean_square_idle_time - 75) / (500 - 75)
+    normalized_waiting_time = average_waiting_time / 50
+    normalized_idle_time = root_mean_square_idle_time / 50 
     normalized_waiting_time = max(0.0, min(1.0, normalized_waiting_time))
     normalized_idle_time = max(0.0, min(1.0, normalized_idle_time))
 

@@ -39,7 +39,7 @@ if not hasattr(creator, "Individual"):
 
 # Simulation configuration.
 END_TICK = 5000
-NUM_DRIVERS = 90
+NUM_DRIVERS = 200
 MAX_X = 50
 MAX_Y = 50
 SEED = 5
