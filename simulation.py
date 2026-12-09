@@ -190,8 +190,6 @@ def run_simulation_analyze(
     peak_poisson_lambda: float = 10,
 ) -> tuple:
 
-    print(f"===========================")
-    print(f"Running simulation with {num_drivers} drivers, end_tick={end_tick}, max_x={max_x}, max_y={max_y}, dispatch_method={dispatch_method}, peak_poisson_lambda={peak_poisson_lambda}, seed={seed}")
     if seed is not None:
         random.seed(seed)
 
@@ -206,6 +204,10 @@ def run_simulation_analyze(
         find_driver = findDriverIdlest
     else:
         raise ValueError(f"Unknown dispatch method: {dispatch_method}")
+
+    print(f"===========================")
+    print(f"Running simulation with {num_drivers} drivers, end_tick={end_tick}, max_x={max_x}, max_y={max_y}, dispatch_method={dispatch_method}, peak_poisson_lambda={peak_poisson_lambda}, seed={seed}")
+        
 
     active_drivers = defaultdict(list)
     queue_customers = []
