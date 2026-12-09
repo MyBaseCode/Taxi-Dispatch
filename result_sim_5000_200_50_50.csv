@@ -1,3 +1,10 @@
-dispatch_method,average_waiting_time,average_idle_time,average_total_idle_time,root_mean_square_waiting_time,root_mean_square_idle_time,max_waiting_time,max_idle_time,max_total_idle_time
-closest,6.034261388993786,11.043152871708607,1608.38,8.134085220452242,476.8661342557259,49,1215,2345
-idlest,15.326573288617084,7.730361017952259,979.63,17.160155623245576,282.5277154546081,52,259,1177
+dispatch_method,closest,idlest
+Average available drivers,75.5302,44.763
+Average waiting time,6.034261388993786,15.326573288617084
+Average idle time,11.043152871708607,7.730361017952259
+Average total idle time,1608.38,979.63
+Root mean square waiting time,8.134085220452242,17.160155623245576
+Root mean square idle time,476.8661342557259,282.5277154546081
+Max waiting time,49,52
+Max idle time,1215,259
+Max total idle time,2345,1177

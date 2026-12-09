@@ -1,3 +1,5 @@
+import os
+os.environ["QT_QPA_PLATFORM"] = "xcb"
 from collections import defaultdict
 from typing import Optional
 import csv
@@ -188,6 +190,8 @@ def run_simulation_analyze(
     peak_poisson_lambda: float = 10,
 ) -> tuple:
 
+    print(f"===========================")
+    print(f"Running simulation with {num_drivers} drivers, end_tick={end_tick}, max_x={max_x}, max_y={max_y}, dispatch_method={dispatch_method}, peak_poisson_lambda={peak_poisson_lambda}, seed={seed}")
     if seed is not None:
         random.seed(seed)
 
@@ -195,6 +199,7 @@ def run_simulation_analyze(
     customer_factory = lambda poisson_lambda: create_customers_analyze(max_x, max_y, poisson_lambda)
     if gp is not None:
         find_driver = findDriverBasedOnGP
+        dispatch_method = "gp"
     elif dispatch_method == "closest":
         find_driver = findDriverClosest
     elif dispatch_method == "idlest":
@@ -302,12 +307,12 @@ def run_simulation_analyze(
     plt.plot(range(end_tick), available_drivers_over_time, label="Available Drivers", color="green")
     plt.xlabel("Tick")
     plt.ylabel("Number of Available Drivers")
-    plt.title("Available Drivers Over Time")
+    plt.title(f"Available Drivers Over Time ({dispatch_method} dispatch method)")
     plt.legend()
     plt.grid()
-    plt.savefig(f"graph/available_drivers_over_time_random={seed if seed is not None else 'none'}.png")
+    plt.savefig(f"graph/available_drivers_over_time_random={seed if seed is not None else 'none'}_method={dispatch_method}.png")
 
-    return finished_customers, drivers
+    return available_drivers_over_time,finished_customers, drivers
 
 
 if __name__ == "__main__":
@@ -316,7 +321,7 @@ if __name__ == "__main__":
     NUM_DRIVERS = 200
     MAX_X = 50
     MAX_Y = 50
-    customers, drivers = run_simulation_analyze(
+    available_drivers_over_time, customers, drivers = run_simulation_analyze(
         END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="closest", peak_poisson_lambda=10
     )
     average_waiting_time_closest = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
@@ -335,12 +340,13 @@ if __name__ == "__main__":
         sum(sum(driver["idle_times"]) for driver in drivers.values()) / len(drivers)
         if drivers else 0
     )
+    average_available_drivers_closest = sum(available_drivers_over_time) / len(available_drivers_over_time) if available_drivers_over_time else 0
     root_mean_square_waiting_time_closest = math.sqrt(sum(customer["waiting_time"] ** 2 for customer in customers) / len(customers)) if customers else 0
     root_mean_square_idle_time_closest = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
     max_waiting_time_closest = max(customer["waiting_time"] for customer in customers) if customers else 0
     max_idle_time_closest = max(max(driver["idle_times"]) if driver["idle_times"] else 0 for driver in drivers.values()) if drivers else 0
     max_total_idle_time_closest = max(sum(driver["idle_times"]) for driver in drivers.values()) if drivers else 0
-    print("Using closest driver dispatch method:")
+    print("Average available drivers:", average_available_drivers_closest)
     print("Average waiting time:", average_waiting_time_closest)
     print("Average idle time:", average_idle_time_closest)
     print("Average total idle time:", average_total_idle_time_closest)
@@ -350,7 +356,7 @@ if __name__ == "__main__":
     print("Max idle time:", max_idle_time_closest)
     print("Max total idle time:", max_total_idle_time_closest)
 
-    customers, drivers = run_simulation_analyze(
+    available_drivers_over_time, customers, drivers = run_simulation_analyze(
         END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="idlest", peak_poisson_lambda=10
     )
     average_waiting_time_idlest = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
@@ -369,13 +375,13 @@ if __name__ == "__main__":
         sum(sum(driver["idle_times"]) for driver in drivers.values()) / len(drivers)
         if drivers else 0
     )
-    
+    average_available_drivers_idlest = sum(available_drivers_over_time) / len(available_drivers_over_time) if available_drivers_over_time else 0
     root_mean_square_waiting_time_idlest = math.sqrt(sum(customer["waiting_time"] ** 2 for customer in customers) / len(customers)) if customers else 0
     root_mean_square_idle_time_idlest = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
     max_waiting_time_idlest = max(customer["waiting_time"] for customer in customers) if customers else 0
     max_idle_time_idlest = max(max(driver["idle_times"]) if driver["idle_times"] else 0 for driver in drivers.values()) if drivers else 0
     max_total_idle_time_idlest = max(sum(driver["idle_times"]) for driver in drivers.values()) if drivers else 0
-    print("Using idlest driver dispatch method:")
+    print("Average available drivers:", average_available_drivers_idlest)
     print("Average waiting time:", average_waiting_time_idlest)
     print("Average idle time:", average_idle_time_idlest)
     print("Average total idle time:", average_total_idle_time_idlest)
@@ -388,6 +394,13 @@ if __name__ == "__main__":
     csv_filename = f"result_sim_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
     with open(csv_filename, "w", newline="") as csv_file:
         writer = csv.writer(csv_file)
-        writer.writerow(["dispatch_method", "average_waiting_time", "average_idle_time", "average_total_idle_time", "root_mean_square_waiting_time", "root_mean_square_idle_time", "max_waiting_time", "max_idle_time", "max_total_idle_time"])
-        writer.writerow(["closest", average_waiting_time_closest, average_idle_time_closest, average_total_idle_time_closest, root_mean_square_waiting_time_closest, root_mean_square_idle_time_closest, max_waiting_time_closest, max_idle_time_closest, max_total_idle_time_closest])
-        writer.writerow(["idlest", average_waiting_time_idlest, average_idle_time_idlest, average_total_idle_time_idlest, root_mean_square_waiting_time_idlest, root_mean_square_idle_time_idlest, max_waiting_time_idlest, max_idle_time_idlest, max_total_idle_time_idlest])
+        writer.writerow(["dispatch_method", "closest", "idlest"])
+        writer.writerow(["Average available drivers", average_available_drivers_closest, average_available_drivers_idlest])
+        writer.writerow(["Average waiting time", average_waiting_time_closest, average_waiting_time_idlest])
+        writer.writerow(["Average idle time", average_idle_time_closest, average_idle_time_idlest])
+        writer.writerow(["Average total idle time", average_total_idle_time_closest, average_total_idle_time_idlest])
+        writer.writerow(["Root mean square waiting time", root_mean_square_waiting_time_closest, root_mean_square_waiting_time_idlest])
+        writer.writerow(["Root mean square idle time",  root_mean_square_idle_time_closest, root_mean_square_idle_time_idlest])
+        writer.writerow(["Max waiting time", max_waiting_time_closest, max_waiting_time_idlest])
+        writer.writerow(["Max idle time", max_idle_time_closest, max_idle_time_idlest])
+        writer.writerow(["Max total idle time", max_total_idle_time_closest, max_total_idle_time_idlest])

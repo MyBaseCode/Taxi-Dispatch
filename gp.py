@@ -1,10 +1,11 @@
+import csv
 import operator
 import random
 import math
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 from deap import algorithms, base, creator, gp, tools
-from simulation import run_simulation
+from simulation import run_simulation, run_simulation_analyze
 
 
 def protected_div(left, right):
@@ -43,7 +44,8 @@ END_TICK = 5000
 NUM_DRIVERS = 200
 MAX_X = 50
 MAX_Y = 50
-SEED = 5
+SEED = 2
+PEAK_POISSON_LAMBDA = 10
 
 
 # DEAP toolbox.
@@ -220,28 +222,57 @@ if __name__ == "__main__":
         "compiled_expression": best_expression,
     }
 
-    total_customer_waiting_time, total_customer, drivers = run_simulation(
+    available_drivers_over_time, customers, drivers = run_simulation_analyze(
         end_tick=END_TICK,
         num_drivers=NUM_DRIVERS,
         gp=gp_config,
         max_x=MAX_X,
         max_y=MAX_Y,
         seed=SEED,
+        peak_poisson_lambda=PEAK_POISSON_LAMBDA
     )
-
-    average_waiting_time = (
-        total_customer_waiting_time / total_customer
-        if total_customer > 0 else 0
-    )
-
-    root_mean_square_idle_time = (
-            math.sqrt(
-                sum(
-                    driver["sum_squared_idle_time"]
-                    for driver in drivers.values()
-                ) / len(drivers)
+    average_waiting_time = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
+    average_idle_time = (
+            sum(
+                sum(driver["idle_times"])
+                for driver in drivers.values()
+            ) / sum(
+                len(driver["idle_times"])
+                for driver in drivers.values()
             )
-            if drivers else 0
+            if any(driver["idle_times"] for driver in drivers.values())
+            else 0
         )
-    print("Best GP simulation average waiting time:", average_waiting_time)
-    print("Best GP simulation root mean square idle time:", root_mean_square_idle_time)
+    average_total_idle_time = (
+        sum(sum(driver["idle_times"]) for driver in drivers.values()) / len(drivers)
+        if drivers else 0
+    )
+    average_available_drivers = sum(available_drivers_over_time) / len(available_drivers_over_time) if available_drivers_over_time else 0
+    root_mean_square_waiting_time = math.sqrt(sum(customer["waiting_time"] ** 2 for customer in customers) / len(customers)) if customers else 0
+    root_mean_square_idle_time = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
+    max_waiting_time = max(customer["waiting_time"] for customer in customers) if customers else 0
+    max_idle_time = max(max(driver["idle_times"]) if driver["idle_times"] else 0 for driver in drivers.values()) if drivers else 0
+    max_total_idle_time = max(sum(driver["idle_times"]) for driver in drivers.values()) if drivers else 0
+    print("Average available drivers:", average_available_drivers)
+    print("Average waiting time:", average_waiting_time)
+    print("Average idle time:", average_idle_time)
+    print("Average total idle time:", average_total_idle_time)
+    print("Root mean square waiting time:", root_mean_square_waiting_time)
+    print("Root mean square idle time:", root_mean_square_idle_time)
+    print("Max waiting time:", max_waiting_time)
+    print("Max idle time:", max_idle_time)
+    print("Max total idle time:", max_total_idle_time)
+
+    csv_filename = f"result_gp_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
+    with open(csv_filename, "w", newline="") as csv_file:
+        writer = csv.writer(csv_file)
+        writer.writerow(["gp_expression", str(hall_of_fame[0])])
+        writer.writerow(["Average available drivers", average_available_drivers])
+        writer.writerow(["Average waiting time", average_waiting_time])
+        writer.writerow(["Average idle time", average_idle_time])
+        writer.writerow(["Average total idle time", average_total_idle_time])
+        writer.writerow(["Root mean square waiting time", root_mean_square_waiting_time])
+        writer.writerow(["Root mean square idle time", root_mean_square_idle_time])
+        writer.writerow(["Max waiting time", max_waiting_time])
+        writer.writerow(["Max idle time", max_idle_time])
+        writer.writerow(["Max total idle time", max_total_idle_time])
