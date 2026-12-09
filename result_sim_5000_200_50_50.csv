@@ -1,3 +1,3 @@
-dispatch_method,average_waiting_time,average_idle_time,root_mean_square_waiting_time,root_mean_square_idle_time,max_waiting_time,max_idle_time
-closest,6.034261388993786,279.875,8.134085220452242,476.8661342557259,49,1274
-idlest,15.326573288617084,139.445,17.160155623245576,282.5277154546081,52,229
+dispatch_method,average_waiting_time,average_idle_time,average_total_idle_time,root_mean_square_waiting_time,root_mean_square_idle_time,max_waiting_time,max_idle_time,max_total_idle_time
+closest,6.034261388993786,11.043152871708607,1608.38,8.134085220452242,476.8661342557259,49,1215,2345
+idlest,15.326573288617084,7.730361017952259,979.63,17.160155623245576,282.5277154546081,52,259,1177
