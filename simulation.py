@@ -284,6 +284,8 @@ def run_simulation_analyze(
     )
     plt.xlabel("X")
     plt.ylabel("Y")
+    plt.xlim(-5, max_x+5)
+    plt.ylim(-5, max_y+5)
     plt.title("Customer Pickup and Dropoff Locations")
     plt.legend()
     plt.grid()
@@ -299,10 +301,39 @@ def run_simulation_analyze(
     )
     plt.xlabel("X")
     plt.ylabel("Y")
+    plt.xlim(-5, max_x+5)
+    plt.ylim(-5, max_y+5)
     plt.title("Customer Pickup and Dropoff Locations")
     plt.legend()
     plt.grid()
     plt.savefig(f"graph/customer_dropoff_locations_random={seed if seed is not None else 'none'}.png")
+
+    # Plot customer pickup and dropoff locations
+    plt.figure(figsize=(10, 5))
+    plt.scatter(
+        [customer["pickup_location"][0] for customer in finished_customers],
+        [customer["pickup_location"][1] for customer in finished_customers],
+        s=10,
+        alpha=0.5,
+        label="Pickup locations",
+    )
+
+
+    plt.scatter(
+        [customer["dropoff_location"][0] for customer in finished_customers],
+        [customer["dropoff_location"][1] for customer in finished_customers],
+        s=10,
+        alpha=0.5,
+        label="Dropoff locations",
+    )
+    plt.xlabel("X")
+    plt.ylabel("Y")
+    plt.xlim(-5, max_x+5)
+    plt.ylim(-5, max_y+5)
+    plt.title("Customer Pickup and Dropoff Locations")
+    plt.legend()
+    plt.grid()
+    plt.savefig(f"graph/customer_locations_random={seed if seed is not None else 'none'}.png")
 
     # Plot available drivers over time
     plt.figure(figsize=(10, 5))
