@@ -72,15 +72,10 @@ def findDriverBasedOnGP(gp: dict, customer: dict, drivers: dict) -> tuple:
     compiled_expression = gp["compiled_expression"]
 
     def gp_score(driver):
-        pickup_distance = calculate_distance(
-            driver["location"],
-            customer["pickup_location"]
-        )
-
         current_idle_time = driver["current_idle_time"]
 
         # Evaluate the evolved GP expression.
-        score = compiled_expression(pickup_distance, current_idle_time)
+        score = compiled_expression(customer["pickup_location"][0], customer["pickup_location"][1], driver["location"][0], driver["location"][1], current_idle_time)
 
         # Protect against invalid numerical results.
         if not math.isfinite(score):
