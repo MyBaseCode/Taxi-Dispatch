@@ -1,0 +1,10 @@
+gp_expression,"sub(distance, add(sub(add(idletime, neg(distance)), distance), neg(distance)))"
+Average available drivers,75.1518
+Average waiting time,5.958442799140196
+Average idle time,11.787744378859736
+Average total idle time,1727.435
+Root mean square waiting time,7.882478947603462
+Root mean square idle time,332.4385883136914
+Max waiting time,47
+Max idle time,259
+Max total idle time,1981

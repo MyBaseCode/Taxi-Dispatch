@@ -46,8 +46,8 @@ MAX_X = 50
 MAX_Y = 50
 SEED = 2
 PEAK_POISSON_LAMBDA = 10
-N_POP = 100
-MAX_GEN = 50
+N_POP = 50
+MAX_GEN = 20
 
 
 # DEAP toolbox.
@@ -58,7 +58,7 @@ toolbox.register(
     gp.genHalfAndHalf,
     pset=pset,
     min_=1,
-    max_=2
+    max_=4
 )
 
 toolbox.register(
@@ -108,11 +108,8 @@ def evaluate(individual):
         if drivers else 0
     )
 
-    normalized_waiting_time = average_waiting_time / 50
+    normalized_waiting_time = average_waiting_time
     normalized_idle_time = root_mean_square_idle_time / 50 
-    normalized_waiting_time = max(0.0, min(1.0, normalized_waiting_time))
-    normalized_idle_time = max(0.0, min(1.0, normalized_idle_time))
-
     fitness = normalized_waiting_time + normalized_idle_time
     return (fitness,)
 
@@ -131,7 +128,7 @@ toolbox.register(
     "expr_mut",
     gp.genFull,
     min_=0,
-    max_=2
+    max_=4
 )
 
 toolbox.register(
