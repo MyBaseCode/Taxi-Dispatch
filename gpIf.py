@@ -109,10 +109,8 @@ def evaluate(individual):
         if drivers else 0
     )
 
-    normalized_waiting_time = average_waiting_time / 50
+    normalized_waiting_time = average_waiting_time
     normalized_idle_time = root_mean_square_idle_time / 50 
-    normalized_waiting_time = max(0.0, min(1.0, normalized_waiting_time))
-    normalized_idle_time = max(0.0, min(1.0, normalized_idle_time))
 
     fitness = normalized_waiting_time + normalized_idle_time
     return (fitness,)

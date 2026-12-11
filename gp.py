@@ -3,7 +3,6 @@ import operator
 import random
 import math
 import matplotlib.pyplot as plt
-from matplotlib.ticker import MaxNLocator
 from deap import algorithms, base, creator, gp, tools
 from simulation import run_simulation, run_simulation_analyze
 
@@ -49,8 +48,8 @@ MAX_X = 50
 MAX_Y = 50
 SEED = 2
 PEAK_POISSON_LAMBDA = 10
-N_POP = 100
-MAX_GEN = 50
+N_POP = 150
+MAX_GEN = 75
 
 
 # DEAP toolbox.
@@ -61,7 +60,7 @@ toolbox.register(
     gp.genHalfAndHalf,
     pset=pset,
     min_=1,
-    max_=2
+    max_=4
 )
 
 toolbox.register(
@@ -111,10 +110,8 @@ def evaluate(individual):
         if drivers else 0
     )
 
-    normalized_waiting_time = average_waiting_time / 50
+    normalized_waiting_time = average_waiting_time
     normalized_idle_time = root_mean_square_idle_time / 50 
-    normalized_waiting_time = max(0.0, min(1.0, normalized_waiting_time))
-    normalized_idle_time = max(0.0, min(1.0, normalized_idle_time))
 
     fitness = normalized_waiting_time + normalized_idle_time
     return (fitness,)
@@ -134,7 +131,7 @@ toolbox.register(
     "expr_mut",
     gp.genFull,
     min_=0,
-    max_=2
+    max_=4
 )
 
 toolbox.register(
@@ -215,7 +212,7 @@ if __name__ == "__main__":
     plt.legend()
     plt.grid(True)
 
-    plt.savefig(f"fitness2_{MAX_GEN}_{N_POP}.png")
+    plt.savefig(f"fitness22_{MAX_GEN}_{N_POP}.png")
 
     print("\nBest individual:", hall_of_fame[0])
     print("Best fitness:", hall_of_fame[0].fitness.values[0])
@@ -233,7 +230,7 @@ if __name__ == "__main__":
         gp=gp_config,
         max_x=MAX_X,
         max_y=MAX_Y,
-        seed=SEED,
+        seed=SEED+1,
         peak_poisson_lambda=PEAK_POISSON_LAMBDA
     )
     average_waiting_time = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
@@ -268,7 +265,7 @@ if __name__ == "__main__":
     print("Max idle time:", max_idle_time)
     print("Max total idle time:", max_total_idle_time)
 
-    csv_filename = f"result_gp2_{MAX_GEN}_{N_POP}_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
+    csv_filename = f"result_gp22_{MAX_GEN}_{N_POP}_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
     with open(csv_filename, "w", newline="") as csv_file:
         writer = csv.writer(csv_file)
         writer.writerow(["gp_expression", str(hall_of_fame[0])])
