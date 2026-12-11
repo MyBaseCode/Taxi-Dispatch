@@ -49,6 +49,8 @@ MAX_X = 50
 MAX_Y = 50
 SEED = 2
 PEAK_POISSON_LAMBDA = 10
+N_POP = 100
+MAX_GEN = 50
 
 
 # DEAP toolbox.
@@ -165,7 +167,7 @@ if __name__ == "__main__":
 
     random.seed(SEED)
 
-    population = toolbox.population(n=50)
+    population = toolbox.population(n=N_POP)
     hall_of_fame = tools.HallOfFame(1)
 
     stats = tools.Statistics(
@@ -181,7 +183,7 @@ if __name__ == "__main__":
         toolbox,
         cxpb=0.5,
         mutpb=0.2,
-        ngen=20,
+        ngen=MAX_GEN,
         stats=stats,
         halloffame=hall_of_fame,
         verbose=True,
@@ -213,7 +215,7 @@ if __name__ == "__main__":
     plt.legend()
     plt.grid(True)
 
-    plt.savefig("fitnessgp2.png")
+    plt.savefig(f"fitness2_{MAX_GEN}_{N_POP}.png")
 
     print("\nBest individual:", hall_of_fame[0])
     print("Best fitness:", hall_of_fame[0].fitness.values[0])
@@ -266,7 +268,7 @@ if __name__ == "__main__":
     print("Max idle time:", max_idle_time)
     print("Max total idle time:", max_total_idle_time)
 
-    csv_filename = f"result_gp2_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
+    csv_filename = f"result_gp2_{MAX_GEN}_{N_POP}_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
     with open(csv_filename, "w", newline="") as csv_file:
         writer = csv.writer(csv_file)
         writer.writerow(["gp_expression", str(hall_of_fame[0])])
