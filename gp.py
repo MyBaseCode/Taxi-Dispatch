@@ -80,46 +80,6 @@ toolbox.register(
 
 toolbox.register("compile", gp.compile, pset=pset)
 
-
-# Fitness evaluation.
-def evaluate(individual):
-    expression = toolbox.compile(expr=individual)
-    gp_config = {
-        "expression": str(individual),
-        "compiled_expression": expression,
-    }
-
-    total_customer_waiting_time, total_customer, drivers = run_simulation(
-        end_tick=END_TICK,
-        num_drivers=NUM_DRIVERS,
-        gp=gp_config,
-        max_x=MAX_X,
-        max_y=MAX_Y,
-        seed=SEED,
-    )
-    average_waiting_time = (
-        total_customer_waiting_time / total_customer
-        if total_customer > 0 else 0
-    )
-    root_mean_square_idle_time = (
-        math.sqrt(
-            sum(
-                driver["sum_squared_idle_time"]
-                for driver in drivers.values()
-            ) / len(drivers)
-        )
-        if drivers else 0
-    )
-
-    normalized_waiting_time = average_waiting_time
-    normalized_idle_time = root_mean_square_idle_time / 10
-
-    fitness = normalized_waiting_time + normalized_idle_time
-    return (fitness,)
-
-
-toolbox.register("evaluate", evaluate)
-
 toolbox.register(
     "select",
     tools.selTournament,
@@ -160,12 +120,46 @@ toolbox.decorate(
     )
 )
 
+def run_gp(seed=SEED, n_pop=N_POP, max_gen=MAX_GEN, end_tick=END_TICK, num_drivers=NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, peak_poisson_lambda=PEAK_POISSON_LAMBDA):
+    def evaluate(individual):
+        expression = toolbox.compile(expr=individual)
+        gp_config = {
+            "expression": str(individual),
+            "compiled_expression": expression,
+        }
 
-if __name__ == "__main__":
+        total_customer_waiting_time, total_customer, drivers = run_simulation(
+            end_tick=end_tick,
+            num_drivers=num_drivers,
+            gp=gp_config,
+            max_x=max_x,
+            max_y=max_y,
+            seed=seed,
+        )
 
-    random.seed(SEED)
+        average_waiting_time = (
+            total_customer_waiting_time / total_customer
+            if total_customer > 0 else 0
+        )
 
-    population = toolbox.population(n=N_POP)
+        root_mean_square_idle_time = (
+            math.sqrt(
+                sum(
+                    driver["sum_squared_idle_time"]
+                    for driver in drivers.values()
+                ) / len(drivers)
+            )
+            if drivers else 0
+        )
+        normalized_waiting_time = average_waiting_time
+        normalized_idle_time = root_mean_square_idle_time / 10
+        fitness = normalized_waiting_time + normalized_idle_time
+        return (fitness,)
+
+    toolbox.register("evaluate", evaluate)
+    random.seed(seed)
+
+    population = toolbox.population(n=n_pop)
     hall_of_fame = tools.HallOfFame(1)
 
     stats = tools.Statistics(
@@ -174,18 +168,24 @@ if __name__ == "__main__":
 
     stats.register("avg", lambda values: sum(values) / len(values))
     stats.register("min", min)
-    stats.register("max", max)
 
     population, logbook = algorithms.eaSimple(
         population,
         toolbox,
         cxpb=0.5,
         mutpb=0.2,
-        ngen=MAX_GEN,
+        ngen=max_gen,
         stats=stats,
         halloffame=hall_of_fame,
         verbose=True,
     )
+
+    return logbook, hall_of_fame
+
+
+if __name__ == "__main__":
+
+    logbook, hall_of_fame = run_gp()
 
     # Extract statistics.
     generations = logbook.select("gen")
