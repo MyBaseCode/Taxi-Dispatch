@@ -147,7 +147,7 @@ toolbox.decorate(
     "mate",
     gp.staticLimit(
         key=operator.attrgetter("height"),
-        max_value=17
+        max_value=10
     )
 )
 
@@ -155,7 +155,7 @@ toolbox.decorate(
     "mutate",
     gp.staticLimit(
         key=operator.attrgetter("height"),
-        max_value=17
+        max_value=10
     )
 )
 
