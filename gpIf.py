@@ -18,9 +18,13 @@ def random_ephemeral():
 def if_then_else(compare1, compare2, out1, out2):
     return out1 if compare1 < compare2 else out2
 
-pset = gp.PrimitiveSet("MAIN", 2)
-pset.renameArguments(ARG0="distance")
-pset.renameArguments(ARG1="idletime")
+pset = gp.PrimitiveSet("MAIN", 6)
+pset.renameArguments(ARG0="custLocX")
+pset.renameArguments(ARG1="custLocY")
+pset.renameArguments(ARG2="drivLocX")
+pset.renameArguments(ARG3="drivLocY")
+pset.renameArguments(ARG4="idletime")
+pset.renameArguments(ARG5="distance")
 pset.addPrimitive(operator.add, 2)
 pset.addPrimitive(operator.sub, 2)
 pset.addPrimitive(operator.mul, 2)
@@ -112,7 +116,7 @@ def evaluate(individual):
     )
 
     normalized_waiting_time = average_waiting_time
-    normalized_idle_time = root_mean_square_idle_time / 50 
+    normalized_idle_time = root_mean_square_idle_time / 10 
 
     fitness = normalized_waiting_time + normalized_idle_time
     return (fitness,)
@@ -132,7 +136,7 @@ toolbox.register(
     "expr_mut",
     gp.genFull,
     min_=0,
-    max_=2
+    max_=3
 )
 
 toolbox.register(
@@ -148,7 +152,7 @@ toolbox.decorate(
     "mate",
     gp.staticLimit(
         key=operator.attrgetter("height"),
-        max_value=10
+        max_value=7
     )
 )
 
@@ -156,7 +160,7 @@ toolbox.decorate(
     "mutate",
     gp.staticLimit(
         key=operator.attrgetter("height"),
-        max_value=10
+        max_value=7
     )
 )
 
