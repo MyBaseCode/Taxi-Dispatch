@@ -1,10 +1,10 @@
 dispatch_method,closest,idlest
-Average available drivers,75.5302,44.763
-Average waiting time,6.034261388993786,15.326573288617084
-Average idle time,11.043152871708607,7.730361017952259
-Average total idle time,1608.38,979.63
-Root mean square waiting time,8.134085220452242,17.160155623245576
-Root mean square idle time,476.8661342557259,282.5277154546081
-Max waiting time,49,52
-Max idle time,1215,259
-Max total idle time,2345,1177
+Average available drivers,73.8148,43.7916
+Average waiting time,6.031755080142177,15.241814580339456
+Average idle time,10.805210918114144,7.542432128014914
+Average total idle time,1611.165,970.975
+Root mean square waiting time,8.099494060574889,17.04270405784521
+Root mean square idle time,468.99742536606743,275.7831303760257
+Max waiting time,47,55
+Max idle time,937,265
+Max total idle time,2033,1140

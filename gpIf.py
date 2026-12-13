@@ -49,6 +49,8 @@ MAX_X = 50
 MAX_Y = 50
 SEED = 2
 PEAK_POISSON_LAMBDA = 10
+N_POP = 50
+MAX_GEN = 20
 
 
 # DEAP toolbox.
@@ -109,10 +111,8 @@ def evaluate(individual):
         if drivers else 0
     )
 
-    normalized_waiting_time = average_waiting_time / 50
-    normalized_idle_time = root_mean_square_idle_time / 50 
-    normalized_waiting_time = max(0.0, min(1.0, normalized_waiting_time))
-    normalized_idle_time = max(0.0, min(1.0, normalized_idle_time))
+    normalized_waiting_time = average_waiting_time
+    normalized_idle_time = root_mean_square_idle_time / 10 
 
     fitness = normalized_waiting_time + normalized_idle_time
     return (fitness,)
@@ -148,7 +148,7 @@ toolbox.decorate(
     "mate",
     gp.staticLimit(
         key=operator.attrgetter("height"),
-        max_value=17
+        max_value=10
     )
 )
 
@@ -156,7 +156,7 @@ toolbox.decorate(
     "mutate",
     gp.staticLimit(
         key=operator.attrgetter("height"),
-        max_value=17
+        max_value=10
     )
 )
 
@@ -165,7 +165,7 @@ if __name__ == "__main__":
 
     random.seed(SEED)
 
-    population = toolbox.population(n=50)
+    population = toolbox.population(n=N_POP)
     hall_of_fame = tools.HallOfFame(1)
 
     stats = tools.Statistics(
@@ -181,7 +181,7 @@ if __name__ == "__main__":
         toolbox,
         cxpb=0.5,
         mutpb=0.2,
-        ngen=20,
+        ngen=MAX_GEN,
         stats=stats,
         halloffame=hall_of_fame,
         verbose=True,
@@ -208,7 +208,7 @@ if __name__ == "__main__":
     plt.legend()
     plt.grid(True)
 
-    plt.savefig("fitnessIf.png")
+    plt.savefig(f"fitnessIf_{MAX_GEN}_{N_POP}.png")
 
     print("\nBest individual:", hall_of_fame[0])
     print("Best fitness:", hall_of_fame[0].fitness.values[0])
@@ -226,7 +226,7 @@ if __name__ == "__main__":
         gp=gp_config,
         max_x=MAX_X,
         max_y=MAX_Y,
-        seed=SEED,
+        seed=SEED+1,
         peak_poisson_lambda=PEAK_POISSON_LAMBDA
     )
     average_waiting_time = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
@@ -261,7 +261,7 @@ if __name__ == "__main__":
     print("Max idle time:", max_idle_time)
     print("Max total idle time:", max_total_idle_time)
 
-    csv_filename = f"result_gpIf_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
+    csv_filename = f"result_gpIf_{MAX_GEN}_{N_POP}_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
     with open(csv_filename, "w", newline="") as csv_file:
         writer = csv.writer(csv_file)
         writer.writerow(["gp_expression", str(hall_of_fame[0])])

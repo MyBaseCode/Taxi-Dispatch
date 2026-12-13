@@ -349,9 +349,9 @@ def run_simulation_analyze(
 
 
 if __name__ == "__main__":
-    RANDOM_SEED = 2
+    RANDOM_SEED = 3
     END_TICK = 5000
-    NUM_DRIVERS = 200
+    NUM_DRIVERS = 250
     MAX_X = 50
     MAX_Y = 50
     available_drivers_over_time, customers, drivers = run_simulation_analyze(

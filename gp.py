@@ -109,7 +109,7 @@ def evaluate(individual):
     )
 
     normalized_waiting_time = average_waiting_time
-    normalized_idle_time = root_mean_square_idle_time / 50 
+    normalized_idle_time = root_mean_square_idle_time / 10 
     fitness = normalized_waiting_time + normalized_idle_time
     return (fitness,)
 
@@ -144,7 +144,7 @@ toolbox.decorate(
     "mate",
     gp.staticLimit(
         key=operator.attrgetter("height"),
-        max_value=17
+        max_value=10
     )
 )
 
@@ -152,7 +152,7 @@ toolbox.decorate(
     "mutate",
     gp.staticLimit(
         key=operator.attrgetter("height"),
-        max_value=17
+        max_value=10
     )
 )
 
@@ -227,7 +227,7 @@ if __name__ == "__main__":
         gp=gp_config,
         max_x=MAX_X,
         max_y=MAX_Y,
-        seed=SEED,
+        seed=SEED+1,
         peak_poisson_lambda=PEAK_POISSON_LAMBDA
     )
     average_waiting_time = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
