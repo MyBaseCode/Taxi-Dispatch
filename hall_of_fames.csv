@@ -1,0 +1,12 @@
+seed,best_individual
+0,neg(idletime)
+1,"neg(add(sub(idletime, mul(distance, 0.6096056465639874)), mul(custLocX, add(-4.833093698844404, custLocX))))"
+2,"mul(protected_div(sub(protected_div(neg(idletime), custLocY), mul(distance, custLocY)), add(sub(drivLocY, custLocY), mul(custLocY, drivLocX))), sub(sub(sub(3.2351911626321836, drivLocY), protected_div(mul(custLocY, drivLocX), 3.2351911626321836)), mul(idletime, neg(idletime))))"
+3,"sub(mul(distance, add(add(distance, sub(distance, idletime)), neg(idletime))), neg(idletime))"
+4,"sub(add(-0.7221961376455512, sub(drivLocX, mul(sub(distance, custLocX), mul(-0.4579287754023511, drivLocX)))), mul(idletime, add(add(-0.7221961376455512, distance), custLocX)))"
+5,"mul(add(mul(protected_div(drivLocX, add(distance, drivLocX)), neg(protected_div(drivLocX, custLocX))), sub(idletime, distance)), neg(distance))"
+6,"neg(sub(sub(idletime, protected_div(mul(idletime, idletime), neg(custLocX))), distance))"
+7,"add(custLocX, add(neg(idletime), distance))"
+8,"mul(sub(mul(mul(-2.5061278393954822, custLocX), sub(idletime, distance)), sub(protected_div(drivLocY, drivLocX), sub(4.032579942372255, idletime))), distance)"
+9,"neg(add(add(neg(distance), idletime), protected_div(add(add(neg(distance), idletime), idletime), neg(distance))))"
+10,"neg(sub(mul(sub(idletime, distance), distance), neg(add(neg(add(idletime, drivLocY)), drivLocY))))"
