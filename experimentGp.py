@@ -120,7 +120,6 @@ if __name__ == "__main__":
     plt.xlabel("Generation")
     plt.ylabel("Minimum Fitness")
     plt.title("Minimum Fitness by Run")
-    plt.legend([f"Run {i}" for i in range(len(all_min_fitness))], loc="best")
     plt.savefig("ExperimentResultsAllMinFitness.png")
 
 
