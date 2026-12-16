@@ -7,6 +7,7 @@ import os
 
 
 MAX_RUN = 30
+MAX_GEN = 30
 if __name__ == "__main__":
     # Load existing seeds
     filename = "logbooks_min_fitness.csv"
@@ -24,7 +25,7 @@ if __name__ == "__main__":
             continue
 
         print(f"Running GP experiment {run + 1}/{MAX_RUN}...")
-        logbook, hall_of_fame = run_gp(seed=run)
+        logbook, hall_of_fame = run_gp(seed=run, max_gen=MAX_GEN)
         logbooks.append(logbook)
 
         min_fitness = logbook.select("min")

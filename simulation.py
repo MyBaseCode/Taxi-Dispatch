@@ -228,6 +228,7 @@ def run_simulation_analyze(
 
         new_customers = list(customer_factory(poisson_lambda))
         queue_customers.extend(new_customers)
+        available_drivers_over_time.append(sum(1 for driver in drivers.values() if driver["status"] == 0))
 
         # Track customer arrivals for the arrival curve
         customer_arrivals.append(len(new_customers))
@@ -252,11 +253,94 @@ def run_simulation_analyze(
                 break  # Stop processing further customers if no driver is available
 
         queue_customers = pending_customers
-        available_drivers_over_time.append(sum(1 for driver in drivers.values() if driver["status"] == 0))
 
         for driver in drivers.values():
             if driver["status"] == 0:
                 driver["current_idle_time"] += 1
+
+    # For Example Graphs
+    new_customers = list(customer_factory(15))
+    drivers_example = create_multiple_drivers_example(
+        40, max_x=max_x, max_y=max_y
+    )
+
+    map_driver_customer = {}
+
+    for customer in new_customers:
+        driver, pickup_time, dropoff_time = find_driver(
+            gp, customer, drivers_example
+        )
+        if driver is not None:
+            driver["status"] = 1
+            map_driver_customer[driver["id"]] = {
+                "driver": driver,
+                "customer": customer
+            }
+
+    # Plot driver and customer locations
+    fig, ax = plt.subplots(figsize=(12, 8))
+
+    print(len(map_driver_customer))
+
+    # Draw assignment lines
+    for assignment in map_driver_customer.values():
+        driver = assignment["driver"]
+        customer = assignment["customer"]
+
+        plt.plot(
+            [driver["location"][0], customer["pickup_location"][0]],
+            [driver["location"][1], customer["pickup_location"][1]],
+            color="gray",
+            linestyle="--",
+            linewidth=1,
+            alpha=0.7,
+        )
+    # Plot drivers
+    for driver in drivers_example.values():
+        x, y = driver["location"]
+
+        ax.scatter(
+            x, y,
+            s=50,
+            marker="s",
+            color="red",
+            label="Drivers" if driver["id"] == 1 else "",
+            zorder=3
+        )
+
+        ax.annotate(
+            f"Idle: {driver['current_idle_time']}",
+            xy=(x, y),
+            xytext=(8, 8),
+            textcoords="offset points",
+            fontsize=5,
+            color="black",
+            ha="left",
+            va="bottom",
+            annotation_clip=False,
+            zorder=10
+        )
+
+    # Plot customers
+    plt.scatter(
+        [customer["pickup_location"][0] for customer in new_customers],
+        [customer["pickup_location"][1] for customer in new_customers],
+        s=30,
+        marker="o",
+        label="Customers",
+    )
+
+    plt.xlabel("X")
+    plt.ylabel("Y")
+    plt.xlim(-5, max_x + 5)
+    plt.ylim(-5, max_y + 5)
+    plt.title("Driver and Customer Locations")
+    plt.legend()
+    plt.grid()
+
+    plt.savefig(
+        f"graph/example_random={seed if seed is not None else 'none'}_method={dispatch_method}.png"
+    )
 
     # Plot the arrival curve
     plt.figure(figsize=(10, 5))
@@ -344,7 +428,7 @@ def run_simulation_analyze(
 
 
 if __name__ == "__main__":
-    RANDOM_SEED = 3
+    RANDOM_SEED = 42
     END_TICK = 5000
     NUM_DRIVERS = 200
     MAX_X = 50
