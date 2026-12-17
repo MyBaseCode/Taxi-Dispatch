@@ -10,9 +10,17 @@ from simulation import run_simulation, run_simulation_analyze
 def protected_div(left, right):
     return left / right if abs(right) > 1e-6 else 1.0
 
+def if_then_else(compare1, compare2, out1, out2):
+    return out1 if compare1 < compare2 else out2
 
 def random_ephemeral():
     return random.uniform(-5, 5)
+
+def min(a,b):
+    return a if a < b else b
+
+def max(a,b):
+    return a if a > b else b
 
 
 pset = gp.PrimitiveSet("MAIN", 6)
@@ -27,6 +35,9 @@ pset.addPrimitive(operator.sub, 2)
 pset.addPrimitive(operator.mul, 2)
 pset.addPrimitive(protected_div, 2)
 pset.addPrimitive(operator.neg, 1)
+pset.addPrimitive(if_then_else, 4)
+pset.addPrimitive(min, 2)
+pset.addPrimitive(max, 2)
 pset.addEphemeralConstant("rand", random_ephemeral)
 
 
