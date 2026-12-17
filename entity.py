@@ -22,7 +22,7 @@ def create_driver(driver_id: int, location=None, max_x: int = 99, max_y: int = 9
             )
     return {
         "id": driver_id,
-        "speed": 1,
+        "speed": random.uniform(1, 1.5),
         "status": 0,  # 0 = idle/free, 1 = occupied/busy
         "current_idle_time": 0,
         "sum_squared_idle_time": 0,
@@ -38,7 +38,7 @@ def create_driver_analyze(driver_id: int, location=None, max_x: int = 99, max_y:
             )
     return {
         "id": driver_id,
-        "speed": 1,
+        "speed": random.uniform(1, 1.5),
         "status": 0,  # 0 = idle/free, 1 = occupied/busy
         "current_idle_time": 0,
         "idle_times": [],
@@ -54,7 +54,7 @@ def create_driver_example(driver_id: int, location=None, max_x: int = 99, max_y:
             )
     return {
         "id": driver_id,
-        "speed": 1,
+        "speed": random.uniform(1, 1.5),
         "status": 0,  # 0 = idle/free, 1 = occupied/busy
         "current_idle_time": random.randint(0, 5),
         "location": location,
