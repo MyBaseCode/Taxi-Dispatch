@@ -16,10 +16,10 @@ def if_then_else(compare1, compare2, out1, out2):
 def random_ephemeral():
     return random.uniform(-5, 5)
 
-def min(a,b):
+def min_primitive(a,b):
     return a if a < b else b
 
-def max(a,b):
+def max_primitive(a,b):
     return a if a > b else b
 
 
@@ -36,8 +36,8 @@ pset.addPrimitive(operator.mul, 2)
 pset.addPrimitive(protected_div, 2)
 pset.addPrimitive(operator.neg, 1)
 pset.addPrimitive(if_then_else, 4)
-pset.addPrimitive(min, 2)
-pset.addPrimitive(max, 2)
+pset.addPrimitive(min_primitive, 2, name="min")
+pset.addPrimitive(max_primitive, 2, name="max")
 pset.addEphemeralConstant("rand", random_ephemeral)
 
 
