@@ -5,12 +5,6 @@ def create_customer(pickup_location=(0, 0), dropoff_location=(0, 0)):
     return {
         "pickup_location": pickup_location,
         "dropoff_location": dropoff_location,
-    }
-
-def create_customer_analyze(pickup_location=(0, 0), dropoff_location=(0, 0)):
-    return {
-        "pickup_location": pickup_location,
-        "dropoff_location": dropoff_location,
         "waiting_time": 0,
     }
 
@@ -85,21 +79,6 @@ def poisson(lam: float = 2.5) -> int:
 def create_customers(max_x: int = 99, max_y: int = 99, lam: float = 2.5) -> list:
     return [
         create_customer(
-            pickup_location=(
-                max(0, min(max_x, random.gauss(max_x / 2, max_x / 6))),
-                max(0, min(max_y, random.gauss(max_y / 2, max_y / 6))),
-            ),
-            dropoff_location=(
-                max(0, min(max_x, random.gauss(max_x / 2, max_x / 6))),
-                max(0, min(max_y, random.gauss(max_y / 2, max_y / 6))),
-            ),
-        )
-        for _ in range(poisson(lam))
-    ]
-
-def create_customers_analyze(max_x: int = 99, max_y: int = 99, lam: float = 2.5) -> list:
-    return [
-        create_customer_analyze(
             pickup_location=(
                 max(0, min(max_x, random.gauss(max_x / 2, max_x / 6))),
                 max(0, min(max_y, random.gauss(max_y / 2, max_y / 6))),

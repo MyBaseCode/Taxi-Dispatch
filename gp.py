@@ -6,6 +6,16 @@ import matplotlib.pyplot as plt
 from deap import algorithms, base, creator, gp, tools
 from simulation import run_simulation, run_simulation_analyze
 
+# Simulation configuration.
+END_TICK = 5000
+NUM_DRIVERS = 200
+MAX_X = 50
+MAX_Y = 50
+PEAK_POISSON_LAMBDA = 10
+GP_SEED = 41
+ANALYSIS_SEED = 42
+N_POP = 50
+MAX_GEN = 20
 
 def protected_div(left, right):
     return left / right if abs(right) > 1e-6 else 1.0
@@ -23,13 +33,16 @@ def max_primitive(a,b):
     return a if a > b else b
 
 
-pset = gp.PrimitiveSet("MAIN", 6)
+pset = gp.PrimitiveSet("MAIN", 9)
 pset.renameArguments(ARG0="custLocX")
 pset.renameArguments(ARG1="custLocY")
 pset.renameArguments(ARG2="drivLocX")
 pset.renameArguments(ARG3="drivLocY")
 pset.renameArguments(ARG4="idletime")
 pset.renameArguments(ARG5="distance")
+pset.renameArguments(ARG6="speed")
+pset.renameArguments(ARG7="waitingTime")
+pset.renameArguments(ARG8="availableDrivers")
 pset.addPrimitive(operator.add, 2)
 pset.addPrimitive(operator.sub, 2)
 pset.addPrimitive(operator.mul, 2)
@@ -51,18 +64,6 @@ if not hasattr(creator, "Individual"):
         gp.PrimitiveTree,
         fitness=creator.FitnessMin
     )
-
-
-# Simulation configuration.
-END_TICK = 5000
-NUM_DRIVERS = 200
-MAX_X = 50
-MAX_Y = 50
-SEED = 41
-PEAK_POISSON_LAMBDA = 10
-N_POP = 50
-MAX_GEN = 20
-
 
 # DEAP toolbox.
 toolbox = base.Toolbox()
@@ -131,7 +132,7 @@ toolbox.decorate(
     )
 )
 
-def run_gp(seed=SEED, n_pop=N_POP, max_gen=MAX_GEN, end_tick=END_TICK, num_drivers=NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, peak_poisson_lambda=PEAK_POISSON_LAMBDA):
+def run_gp(seed=GP_SEED, n_pop=N_POP, max_gen=MAX_GEN, end_tick=END_TICK, num_drivers=NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, peak_poisson_lambda=PEAK_POISSON_LAMBDA):
     def evaluate(individual):
         expression = toolbox.compile(expr=individual)
         gp_config = {
@@ -139,7 +140,7 @@ def run_gp(seed=SEED, n_pop=N_POP, max_gen=MAX_GEN, end_tick=END_TICK, num_drive
             "compiled_expression": expression,
         }
 
-        total_customer_waiting_time, total_customer, drivers = run_simulation(
+        sum_squared_waiting_time, total_customer, drivers = run_simulation(
             end_tick=end_tick,
             num_drivers=num_drivers,
             gp=gp_config,
@@ -148,8 +149,8 @@ def run_gp(seed=SEED, n_pop=N_POP, max_gen=MAX_GEN, end_tick=END_TICK, num_drive
             seed=seed,
         )
 
-        average_waiting_time = (
-            total_customer_waiting_time / total_customer
+        root_mean_square_waiting_time = (
+            math.sqrt(sum_squared_waiting_time / total_customer)
             if total_customer > 0 else 0
         )
 
@@ -162,7 +163,7 @@ def run_gp(seed=SEED, n_pop=N_POP, max_gen=MAX_GEN, end_tick=END_TICK, num_drive
             )
             if drivers else 0
         )
-        normalized_waiting_time = average_waiting_time
+        normalized_waiting_time = root_mean_square_waiting_time
         normalized_idle_time = root_mean_square_idle_time / 10
         fitness = normalized_waiting_time + normalized_idle_time
         return (fitness,)
@@ -193,6 +194,8 @@ def run_gp(seed=SEED, n_pop=N_POP, max_gen=MAX_GEN, end_tick=END_TICK, num_drive
 
     return logbook, hall_of_fame
 
+def get_toolbox():
+    return toolbox
 
 if __name__ == "__main__":
 
@@ -242,7 +245,7 @@ if __name__ == "__main__":
         gp=gp_config,
         max_x=MAX_X,
         max_y=MAX_Y,
-        seed=SEED+1,
+        seed=ANALYSIS_SEED,
         peak_poisson_lambda=PEAK_POISSON_LAMBDA
     )
     average_waiting_time = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
@@ -267,6 +270,7 @@ if __name__ == "__main__":
     max_waiting_time = max(customer["waiting_time"] for customer in customers) if customers else 0
     max_idle_time = max(max(driver["idle_times"]) if driver["idle_times"] else 0 for driver in drivers.values()) if drivers else 0
     max_total_idle_time = max(sum(driver["idle_times"]) for driver in drivers.values()) if drivers else 0
+    fitness = root_mean_square_waiting_time + root_mean_square_idle_time / 10
     print("Average available drivers:", average_available_drivers)
     print("Average waiting time:", average_waiting_time)
     print("Average idle time:", average_idle_time)
@@ -276,6 +280,7 @@ if __name__ == "__main__":
     print("Max waiting time:", max_waiting_time)
     print("Max idle time:", max_idle_time)
     print("Max total idle time:", max_total_idle_time)
+    print("Fitness :", fitness)
 
     csv_filename = f"result_gp_{MAX_GEN}_{N_POP}_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
     with open(csv_filename, "w", newline="") as csv_file:
@@ -290,3 +295,4 @@ if __name__ == "__main__":
         writer.writerow(["Max waiting time", max_waiting_time])
         writer.writerow(["Max idle time", max_idle_time])
         writer.writerow(["Max total idle time", max_total_idle_time])
+        writer.writerow(["Fitness", fitness])

@@ -8,6 +8,12 @@ import random
 import matplotlib.pyplot as plt
 from entity import *
 
+END_TICK = 5000
+NUM_DRIVERS = 200
+MAX_X = 50
+MAX_Y = 50
+PEAK_POISSON_LAMBDA = 10
+ANALYSIS_SEED = 42
 
 def calculate_distance(location1=(0, 0), location2=(0, 0)) -> float:
     x1, y1 = location1
@@ -59,6 +65,27 @@ def findDriverIdlest(gp: dict, customer: dict, drivers: dict) -> tuple:
     )
     return idlest_driver, pickup_time, dropoff_time
 
+def findDriverQuickest(gp: dict, customer: dict, drivers: dict) -> tuple:
+    quickest_driver = None
+    shortest_time = math.inf
+
+    for driver in drivers.values():
+        if driver["status"] == 0:
+            total_time = calculate_distance(driver["location"], customer["pickup_location"]) / driver["speed"]
+            if total_time < shortest_time:
+                quickest_driver = driver
+                shortest_time = total_time
+
+    if quickest_driver is None:
+        return None, 0, 0
+
+    pickup_time = math.ceil(
+        calculate_distance(quickest_driver["location"], customer["pickup_location"]) / quickest_driver["speed"]
+    )
+    dropoff_time = math.ceil(
+        calculate_distance(customer["pickup_location"], customer["dropoff_location"]) / quickest_driver["speed"]
+    )
+    return quickest_driver, pickup_time, dropoff_time
 
 def findDriverBasedOnGP(gp: dict, customer: dict, drivers: dict) -> tuple:
     available_drivers = [
@@ -70,12 +97,23 @@ def findDriverBasedOnGP(gp: dict, customer: dict, drivers: dict) -> tuple:
         return None, 0, 0
 
     compiled_expression = gp["compiled_expression"]
+    num_available_drivers = len(available_drivers)
 
     def gp_score(driver):
         current_idle_time = driver["current_idle_time"]
 
         # Evaluate the evolved GP expression.
-        score = compiled_expression(customer["pickup_location"][0], customer["pickup_location"][1], driver["location"][0], driver["location"][1], current_idle_time, calculate_distance(driver["location"], customer["pickup_location"]))
+        score = compiled_expression(
+            customer["pickup_location"][0], 
+            customer["pickup_location"][1], 
+            driver["location"][0], 
+            driver["location"][1], 
+            current_idle_time, 
+            calculate_distance(driver["location"], customer["pickup_location"]),
+            driver["speed"],
+            customer["waiting_time"],
+            num_available_drivers
+        )
 
         # Protect against invalid numerical results.
         if not math.isfinite(score):
@@ -83,7 +121,11 @@ def findDriverBasedOnGP(gp: dict, customer: dict, drivers: dict) -> tuple:
 
         return score
 
-    selected_driver = min(available_drivers, key=gp_score)
+
+    selected_driver = min(
+        available_drivers, 
+        key=lambda driver: gp_score(driver)
+    )
 
     pickup_time = math.ceil(
         calculate_distance(
@@ -109,7 +151,6 @@ def run_simulation(
     max_y: int = 99,
     gp: Optional[dict] = None,
     seed: Optional[int] = None,
-    dispatch_method: str = "closest",
     peak_poisson_lambda: float = 10,
 ) -> tuple:
 
@@ -120,16 +161,12 @@ def run_simulation(
     customer_factory = lambda poisson_lambda: create_customers(max_x, max_y, poisson_lambda)
     if gp is not None:
         find_driver = findDriverBasedOnGP
-    elif dispatch_method == "closest":
-        find_driver = findDriverClosest
-    elif dispatch_method == "idlest":
-        find_driver = findDriverIdlest
     else:
-        raise ValueError(f"Unknown dispatch method: {dispatch_method}")
+        raise ValueError(f"Invalid configuration: GP configuration is required for this simulation.")
 
     active_drivers = defaultdict(list)
     queue_customers = []
-    total_customer_waiting_time = 0
+    sum_squared_waiting_time = 0
     total_customer = 0
 
     for tick in range(end_tick):
@@ -149,11 +186,11 @@ def run_simulation(
         queue_customers.extend(new_customers)
 
         pending_customers = []
-        for customer in queue_customers:
+        for i, customer in enumerate(queue_customers):
             driver, pickup_time, dropoff_time = find_driver(gp, customer, drivers)
 
             if driver is not None:
-                total_customer_waiting_time += pickup_time
+                sum_squared_waiting_time += (pickup_time + customer["waiting_time"]) ** 2
                 finish_tick = tick + (pickup_time + dropoff_time)
                 active_drivers[finish_tick].append(driver["id"])
                 driver["status"] = 1
@@ -161,8 +198,9 @@ def run_simulation(
                 driver["current_idle_time"] = 0
                 driver["location"] = customer["dropoff_location"]
             else:
-                pending_customers.append(customer)
-                total_customer_waiting_time += 1
+                for remaining_customer in queue_customers[i:]:
+                    remaining_customer["waiting_time"] += 1
+                    pending_customers.append(remaining_customer)
                 break  # Stop processing further customers if no driver is available
 
         queue_customers = pending_customers
@@ -172,7 +210,7 @@ def run_simulation(
             if driver["status"] == 0:
                 driver["current_idle_time"] += 1
 
-    return total_customer_waiting_time, total_customer, drivers
+    return sum_squared_waiting_time, total_customer, drivers
 
 def run_simulation_analyze(
     end_tick: int,
@@ -189,7 +227,7 @@ def run_simulation_analyze(
         random.seed(seed)
 
     drivers = create_multiple_drivers_analyze(num_drivers, max_x=max_x, max_y=max_y)
-    customer_factory = lambda poisson_lambda: create_customers_analyze(max_x, max_y, poisson_lambda)
+    customer_factory = lambda poisson_lambda: create_customers(max_x, max_y, poisson_lambda)
     if gp is not None:
         find_driver = findDriverBasedOnGP
         dispatch_method = "gp"
@@ -197,6 +235,8 @@ def run_simulation_analyze(
         find_driver = findDriverClosest
     elif dispatch_method == "idlest":
         find_driver = findDriverIdlest
+    elif dispatch_method == "quickest":
+        find_driver = findDriverQuickest
     else:
         raise ValueError(f"Unknown dispatch method: {dispatch_method}")
 
@@ -234,7 +274,7 @@ def run_simulation_analyze(
         customer_arrivals.append(len(new_customers))
 
         pending_customers = []
-        for customer in queue_customers:
+        for i, customer in enumerate(queue_customers):
             driver, pickup_time, dropoff_time = find_driver(gp, customer, drivers)
 
             if driver is not None:
@@ -248,8 +288,9 @@ def run_simulation_analyze(
                 driver["location"] = customer["dropoff_location"]
                 finished_customers.append(customer)
             else:
-                pending_customers.append(customer)
-                customer["waiting_time"] += 1
+                for remaining_customer in queue_customers[i:]:
+                    remaining_customer["waiting_time"] += 1
+                    pending_customers.append(remaining_customer)
                 break  # Stop processing further customers if no driver is available
 
         queue_customers = pending_customers
@@ -307,7 +348,7 @@ def run_simulation_analyze(
         )
 
         ax.annotate(
-            f"Idle: {driver['current_idle_time']}",
+            f"Idle: {driver['current_idle_time']}\nSpeed: {driver['speed']:.2f}",
             xy=(x, y),
             xytext=(8, 8),
             textcoords="offset points",
@@ -426,13 +467,8 @@ def run_simulation_analyze(
 
 
 if __name__ == "__main__":
-    RANDOM_SEED = 42
-    END_TICK = 5000
-    NUM_DRIVERS = 175
-    MAX_X = 50
-    MAX_Y = 50
     available_drivers_over_time, customers, drivers = run_simulation_analyze(
-        END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="closest", peak_poisson_lambda=10
+        END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="closest", peak_poisson_lambda=PEAK_POISSON_LAMBDA
     )
     average_waiting_time_closest = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
     average_idle_time_closest = (
@@ -456,6 +492,7 @@ if __name__ == "__main__":
     max_waiting_time_closest = max(customer["waiting_time"] for customer in customers) if customers else 0
     max_idle_time_closest = max(max(driver["idle_times"]) if driver["idle_times"] else 0 for driver in drivers.values()) if drivers else 0
     max_total_idle_time_closest = max(sum(driver["idle_times"]) for driver in drivers.values()) if drivers else 0
+    fitness_closest = root_mean_square_waiting_time_closest + root_mean_square_idle_time_closest / 10
     print("Average available drivers:", average_available_drivers_closest)
     print("Average waiting time:", average_waiting_time_closest)
     print("Average idle time:", average_idle_time_closest)
@@ -465,9 +502,10 @@ if __name__ == "__main__":
     print("Max waiting time:", max_waiting_time_closest)
     print("Max idle time:", max_idle_time_closest)
     print("Max total idle time:", max_total_idle_time_closest)
+    print("Fitness :", fitness_closest)
 
     available_drivers_over_time, customers, drivers = run_simulation_analyze(
-        END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="idlest", peak_poisson_lambda=10
+        END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="idlest", peak_poisson_lambda=PEAK_POISSON_LAMBDA
     )
     average_waiting_time_idlest = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
     average_idle_time_idlest = (
@@ -491,6 +529,7 @@ if __name__ == "__main__":
     max_waiting_time_idlest = max(customer["waiting_time"] for customer in customers) if customers else 0
     max_idle_time_idlest = max(max(driver["idle_times"]) if driver["idle_times"] else 0 for driver in drivers.values()) if drivers else 0
     max_total_idle_time_idlest = max(sum(driver["idle_times"]) for driver in drivers.values()) if drivers else 0
+    fitness_idlest = root_mean_square_waiting_time_idlest + root_mean_square_idle_time_idlest / 10
     print("Average available drivers:", average_available_drivers_idlest)
     print("Average waiting time:", average_waiting_time_idlest)
     print("Average idle time:", average_idle_time_idlest)
@@ -500,17 +539,58 @@ if __name__ == "__main__":
     print("Max waiting time:", max_waiting_time_idlest)
     print("Max idle time:", max_idle_time_idlest)
     print("Max total idle time:", max_total_idle_time_idlest)
-
+    print("Fitness :", fitness_idlest)
     csv_filename = f"result_sim_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
+
+    available_drivers_over_time, customers, drivers = run_simulation_analyze(
+        END_TICK, NUM_DRIVERS, max_x=MAX_X, max_y=MAX_Y, seed=RANDOM_SEED, dispatch_method="quickest", peak_poisson_lambda=PEAK_POISSON_LAMBDA
+    )
+    average_waiting_time_quickest = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
+    average_idle_time_quickest = (
+            sum(
+                sum(driver["idle_times"])
+                for driver in drivers.values()
+            ) / sum(
+                len(driver["idle_times"])
+                for driver in drivers.values()
+            )
+            if any(driver["idle_times"] for driver in drivers.values())
+            else 0
+        )
+    average_total_idle_time_quickest = (
+        sum(sum(driver["idle_times"]) for driver in drivers.values()) / len(drivers)
+        if drivers else 0
+    )
+    average_available_drivers_quickest = sum(available_drivers_over_time) / len(available_drivers_over_time) if available_drivers_over_time else 0
+    root_mean_square_waiting_time_quickest = math.sqrt(sum(customer["waiting_time"] ** 2 for customer in customers) / len(customers)) if customers else 0
+    root_mean_square_idle_time_quickest = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
+    max_waiting_time_quickest = max(customer["waiting_time"] for customer in customers) if customers else 0
+    max_idle_time_quickest = max(max(driver["idle_times"]) if driver["idle_times"] else 0 for driver in drivers.values()) if drivers else 0
+    max_total_idle_time_quickest = max(sum(driver["idle_times"]) for driver in drivers.values()) if drivers else 0
+    fitness_quickest = root_mean_square_waiting_time_quickest + root_mean_square_idle_time_quickest / 10
+    print("Average available drivers:", average_available_drivers_quickest)
+    print("Average waiting time:", average_waiting_time_quickest)
+    print("Average idle time:", average_idle_time_quickest)
+    print("Average total idle time:", average_total_idle_time_quickest)
+    print("Root mean square waiting time:", root_mean_square_waiting_time_quickest)
+    print("Root mean square idle time:", root_mean_square_idle_time_quickest)
+    print("Max waiting time:", max_waiting_time_quickest)
+    print("Max idle time:", max_idle_time_quickest)
+    print("Max total idle time:", max_total_idle_time_quickest)
+    print("Fitness :", fitness_quickest)
+    csv_filename = f"result_sim_{END_TICK}_{NUM_DRIVERS}_{MAX_X}_{MAX_Y}.csv"
+
+
     with open(csv_filename, "w", newline="") as csv_file:
         writer = csv.writer(csv_file)
-        writer.writerow(["dispatch_method", "closest", "idlest"])
-        writer.writerow(["Average available drivers", average_available_drivers_closest, average_available_drivers_idlest])
-        writer.writerow(["Average waiting time", average_waiting_time_closest, average_waiting_time_idlest])
-        writer.writerow(["Average idle time", average_idle_time_closest, average_idle_time_idlest])
-        writer.writerow(["Average total idle time", average_total_idle_time_closest, average_total_idle_time_idlest])
-        writer.writerow(["Root mean square waiting time", root_mean_square_waiting_time_closest, root_mean_square_waiting_time_idlest])
-        writer.writerow(["Root mean square idle time",  root_mean_square_idle_time_closest, root_mean_square_idle_time_idlest])
-        writer.writerow(["Max waiting time", max_waiting_time_closest, max_waiting_time_idlest])
-        writer.writerow(["Max idle time", max_idle_time_closest, max_idle_time_idlest])
-        writer.writerow(["Max total idle time", max_total_idle_time_closest, max_total_idle_time_idlest])
+        writer.writerow(["dispatch_method", "closest", "idlest", "quickest"])
+        writer.writerow(["Average available drivers", average_available_drivers_closest, average_available_drivers_idlest, average_available_drivers_quickest])
+        writer.writerow(["Average waiting time", average_waiting_time_closest, average_waiting_time_idlest, average_waiting_time_quickest])
+        writer.writerow(["Average idle time", average_idle_time_closest, average_idle_time_idlest, average_idle_time_quickest])
+        writer.writerow(["Average total idle time", average_total_idle_time_closest, average_total_idle_time_idlest, average_total_idle_time_quickest])
+        writer.writerow(["Root mean square waiting time", root_mean_square_waiting_time_closest, root_mean_square_waiting_time_idlest, root_mean_square_waiting_time_quickest])
+        writer.writerow(["Root mean square idle time",  root_mean_square_idle_time_closest, root_mean_square_idle_time_idlest, root_mean_square_idle_time_quickest])
+        writer.writerow(["Max waiting time", max_waiting_time_closest, max_waiting_time_idlest, max_waiting_time_quickest])
+        writer.writerow(["Max idle time", max_idle_time_closest, max_idle_time_idlest, max_idle_time_quickest])
+        writer.writerow(["Max total idle time", max_total_idle_time_closest, max_total_idle_time_idlest, max_total_idle_time_quickest])
+        writer.writerow(["Fitness", fitness_closest, fitness_idlest, fitness_quickest])
