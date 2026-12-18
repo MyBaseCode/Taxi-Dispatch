@@ -1,4 +1,5 @@
-from gp import get_toolbox, run_gp
+from deap import gp
+from gp import run_gp, pset, toolbox
 from simulation import run_simulation_analyze
 import matplotlib.pyplot as plt
 import numpy as np
@@ -62,6 +63,35 @@ if __name__ == "__main__":
     # Read CSV files
     min_df = pd.read_csv("logbooks_min_fitness.csv")
     avg_df = pd.read_csv("logbooks_avg_fitness.csv")
+    hof_df = pd.read_csv("hall_of_fames.csv")
+
+    # Find the best seed based on final generation fitness
+    last_generation = min_df.columns[-1]
+
+    best_row = min_df.loc[min_df[last_generation].idxmin()]
+
+    best_seed = int(best_row["seed"])
+    best_fitness = best_row[last_generation]
+
+    # Retrieve the corresponding best individual
+    result = hof_df.loc[
+        hof_df["seed"] == best_seed,
+        "best_individual"
+    ].iloc[0]
+
+    result_tree = gp.PrimitiveTree.from_string(
+        result,
+        pset
+    )
+
+    # Compile GP expression
+    best_expression = toolbox.compile(expr=result_tree)
+
+    gp_config = {
+        "expression": str(result_tree),
+        "compiled_expression": best_expression,
+    }
+
 
     # Exclude the seed column
     all_min_fitness = min_df.drop(columns=["seed"]).to_numpy()
@@ -131,7 +161,63 @@ if __name__ == "__main__":
     plt.title("Minimum Fitness by Run")
     plt.savefig("ExperimentResultsAllMinFitness.png")
 
-    
+    available_drivers_over_time, customers, drivers = run_simulation_analyze(
+            end_tick=END_TICK,
+            num_drivers=NUM_DRIVERS,
+            gp=gp_config,
+            max_x=MAX_X,
+            max_y=MAX_Y,
+            seed=ANALYSIS_SEED,
+            peak_poisson_lambda=PEAK_POISSON_LAMBDA
+        )
+    average_waiting_time = sum(customer["waiting_time"] for customer in customers) / len(customers) if customers else 0
+    average_idle_time = (
+            sum(
+                sum(driver["idle_times"])
+                for driver in drivers.values()
+            ) / sum(
+                len(driver["idle_times"])
+                for driver in drivers.values()
+            )
+            if any(driver["idle_times"] for driver in drivers.values())
+            else 0
+        )
+    average_total_idle_time = (
+        sum(sum(driver["idle_times"]) for driver in drivers.values()) / len(drivers)
+        if drivers else 0
+    )
+    average_available_drivers = sum(available_drivers_over_time) / len(available_drivers_over_time) if available_drivers_over_time else 0
+    root_mean_square_waiting_time = math.sqrt(sum(customer["waiting_time"] ** 2 for customer in customers) / len(customers)) if customers else 0
+    root_mean_square_idle_time = math.sqrt(sum(driver["sum_squared_idle_time"] for driver in drivers.values()) / len(drivers)) if drivers else 0
+    max_waiting_time = max(customer["waiting_time"] for customer in customers) if customers else 0
+    max_idle_time = max(max(driver["idle_times"]) if driver["idle_times"] else 0 for driver in drivers.values()) if drivers else 0
+    max_total_idle_time = max(sum(driver["idle_times"]) for driver in drivers.values()) if drivers else 0
+    fitness = root_mean_square_waiting_time + root_mean_square_idle_time / 10
+    print("Average available drivers:", average_available_drivers)
+    print("Average waiting time:", average_waiting_time)
+    print("Average idle time:", average_idle_time)
+    print("Average total idle time:", average_total_idle_time)
+    print("Root mean square waiting time:", root_mean_square_waiting_time)
+    print("Root mean square idle time:", root_mean_square_idle_time)
+    print("Max waiting time:", max_waiting_time)
+    print("Max idle time:", max_idle_time)
+    print("Max total idle time:", max_total_idle_time)
+    print("Fitness :", fitness)
+
+    csv_filename = f"result_experiment.csv"
+    with open(csv_filename, "w", newline="") as csv_file:
+        writer = csv.writer(csv_file)
+        writer.writerow(["gp_expression", gp_config["expression"]])
+        writer.writerow(["Average available drivers", average_available_drivers])
+        writer.writerow(["Average waiting time", average_waiting_time])
+        writer.writerow(["Average idle time", average_idle_time])
+        writer.writerow(["Average total idle time", average_total_idle_time])
+        writer.writerow(["Root mean square waiting time", root_mean_square_waiting_time])
+        writer.writerow(["Root mean square idle time", root_mean_square_idle_time])
+        writer.writerow(["Max waiting time", max_waiting_time])
+        writer.writerow(["Max idle time", max_idle_time])
+        writer.writerow(["Max total idle time", max_total_idle_time])
+        writer.writerow(["Fitness", fitness])
 
 
 

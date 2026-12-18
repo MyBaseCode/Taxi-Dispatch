@@ -1,0 +1,11 @@
+gp_expression,"sub(sub(neg(protected_div(idletime, distance)), add(add(idletime, drivLocY), add(distance, custLocX))), mul(distance, sub(add(idletime, sub(idletime, distance)), custLocX)))"
+Average available drivers,93.8224
+Average waiting time,5.216374269005848
+Average idle time,12.76950354609929
+Average total idle time,2052.57
+Root mean square waiting time,6.943787700686209
+Root mean square idle time,306.3265904227055
+Max waiting time,35
+Max idle time,265
+Max total idle time,2316
+Fitness,37.57644674295676
