@@ -1,11 +1,11 @@
-gp_expression,"sub(sub(neg(protected_div(idletime, distance)), add(add(idletime, drivLocY), add(distance, custLocX))), mul(distance, sub(add(idletime, sub(idletime, distance)), custLocX)))"
-Average available drivers,93.8224
-Average waiting time,5.216374269005848
-Average idle time,12.76950354609929
-Average total idle time,2052.57
-Root mean square waiting time,6.943787700686209
-Root mean square idle time,306.3265904227055
-Max waiting time,35
-Max idle time,265
-Max total idle time,2316
-Fitness,37.57644674295676
+gp_expression,"add(max(availableDrivers, max(availableDrivers, add(mul(distance, protected_div(sub(drivLocX, idletime), if_then_else(custLocX, drivLocX, drivLocX, drivLocX))), distance))), add(mul(drivLocX, protected_div(sub(custLocX, idletime), if_then_else(sub(custLocX, idletime), -2.6713689521569304, drivLocX, drivLocX))), distance))"
+Average available drivers,102.1428
+Average waiting time,3.9134005225830535
+Average idle time,13.91725768321513
+Average total idle time,2237.06
+Root mean square waiting time,4.663332675635326
+Root mean square idle time,354.67077691853893
+Max waiting time,44
+Max idle time,995
+Max total idle time,2644
+Fitness,40.13041036748922

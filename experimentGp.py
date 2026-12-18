@@ -9,7 +9,7 @@ import os
 import math
 
 
-MAX_RUN = 30
+MAX_RUN = 8
 MAX_GEN = 30
 ANALYSIS_SEED = 42
 END_TICK = 5000
